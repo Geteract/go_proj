@@ -36,16 +36,19 @@ func main() {
 	testRepo := repository.NewTestRepository()
 	postgresRepo := repository.NewPostgresRepository(db)
 	userRepo := repository.NewUserRepository(db)
+	orderRepo := repository.NewOrderRepository(db)
 
 	// Инициализация сервисов
 	testService := service.NewTestService(testRepo)
 	dbService := service.NewDBService(postgresRepo)
 	authService := service.NewAuthService(userRepo, "my-secret-key-change-it")
+	orderService := service.NewOrderService(orderRepo)
 
 	// Инициализация хэндлеров
 	testHandler := httpHandler.NewTestHandler(testService)
 	dbTestHandler := httpHandler.NewDBTestHandler(dbService)
 	authHandler := httpHandler.NewAuthHandler(authService)
+	orderHandler := httpHandler.NewOrderHandler(orderService)
 
 	// Роутинг
 	mux := http.NewServeMux()
@@ -53,6 +56,8 @@ func main() {
 	mux.HandleFunc("/dbtest", dbTestHandler.HandleDBTest)
 	mux.HandleFunc("/register", authHandler.HandleRegister)
 	mux.HandleFunc("/login", authHandler.HandleLogin)
+	mux.HandleFunc("/orders", orderHandler.HandleGetOrders)          // GET /orders
+	mux.HandleFunc("/orders/create", orderHandler.HandleCreateOrder) // POST /orders/create
 
 	server := &http.Server{
 		Addr:         ":8080",
