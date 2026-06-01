@@ -1,6 +1,7 @@
 package http
 
 import (
+	"clean-http-server/internal/middleware"
 	"clean-http-server/internal/model"
 	"clean-http-server/internal/service"
 	"encoding/json"
@@ -22,12 +23,9 @@ func NewOrderHandler(orderService service.IOrderService) *OrderHandler {
 	}
 }
 
-// Временная заглушка для user_id (пока без middleware)
-// В ЛР5 это будет заменено на получение из JWT
-func getUserIDFromContext(r *http.Request) int {
-	// Пока возвращаем тестовый ID
-	// В ЛР5 здесь будет реальный user_id из токена
-	return 1
+// Получение user_id из контекста (установленного middleware)
+func (h *OrderHandler) getUserID(r *http.Request) (int, error) {
+	return middleware.GetUserIDFromContext(r)
 }
 
 func (h *OrderHandler) HandleCreateOrder(w http.ResponseWriter, r *http.Request) {
@@ -37,7 +35,13 @@ func (h *OrderHandler) HandleCreateOrder(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	userID := getUserIDFromContext(r)
+	// Получаем user_id из контекста (установлен middleware)
+	userID, err := h.getUserID(r)
+	if err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(model.ErrorResponse{Error: "Unauthorized"})
+		return
+	}
 
 	order, err := h.orderService.CreateOrder(r.Context(), userID)
 	if err != nil {
@@ -65,7 +69,13 @@ func (h *OrderHandler) HandleGetOrders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := getUserIDFromContext(r)
+	// Получаем user_id из контекста (установлен middleware)
+	userID, err := h.getUserID(r)
+	if err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(model.ErrorResponse{Error: "Unauthorized"})
+		return
+	}
 
 	orders, err := h.orderService.GetUserOrders(r.Context(), userID)
 	if err != nil {

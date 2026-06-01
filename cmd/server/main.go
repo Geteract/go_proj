@@ -2,6 +2,7 @@ package main
 
 import (
 	httpHandler "clean-http-server/internal/handler/http"
+	"clean-http-server/internal/middleware"
 	"clean-http-server/internal/repository"
 	"clean-http-server/internal/service"
 	"context"
@@ -15,6 +16,10 @@ import (
 	"time"
 
 	_ "github.com/lib/pq"
+)
+
+const (
+	jwtSecret = "my-secret-key-change-it-in-production"
 )
 
 func main() {
@@ -41,7 +46,7 @@ func main() {
 	// Инициализация сервисов
 	testService := service.NewTestService(testRepo)
 	dbService := service.NewDBService(postgresRepo)
-	authService := service.NewAuthService(userRepo, "my-secret-key-change-it")
+	authService := service.NewAuthService(userRepo, jwtSecret)
 	orderService := service.NewOrderService(orderRepo)
 
 	// Инициализация хэндлеров
@@ -50,14 +55,21 @@ func main() {
 	authHandler := httpHandler.NewAuthHandler(authService)
 	orderHandler := httpHandler.NewOrderHandler(orderService)
 
+	// Инициализация middleware
+	authMiddleware := middleware.NewAuthMiddleware(jwtSecret)
+
 	// Роутинг
 	mux := http.NewServeMux()
+
+	// Публичные эндпоинты (без авторизации)
 	mux.HandleFunc("/test", testHandler.HandleTest)
 	mux.HandleFunc("/dbtest", dbTestHandler.HandleDBTest)
 	mux.HandleFunc("/register", authHandler.HandleRegister)
 	mux.HandleFunc("/login", authHandler.HandleLogin)
-	mux.HandleFunc("/orders", orderHandler.HandleGetOrders)          // GET /orders
-	mux.HandleFunc("/orders/create", orderHandler.HandleCreateOrder) // POST /orders/create
+
+	// Защищённые эндпоинты (требуют JWT)
+	mux.HandleFunc("/orders", authMiddleware.Authenticate(orderHandler.HandleGetOrders))
+	mux.HandleFunc("/orders/create", authMiddleware.Authenticate(orderHandler.HandleCreateOrder))
 
 	server := &http.Server{
 		Addr:         ":8080",
